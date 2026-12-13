@@ -68,6 +68,9 @@ export default function App() {
   const [answerResult, setAnswerResult] = useState<AnswerResponse | null>(null);
   const [asking, setAsking] = useState(false);
   const [answerMessage, setAnswerMessage] = useState("");
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [documentActionMessage, setDocumentActionMessage] = useState("");
 
   async function loadDocuments(): Promise<void> {
     const response = await fetch(`${apiBase}/documents`);
@@ -129,6 +132,28 @@ export default function App() {
       setSearchMode(null);
     } finally {
       setSearching(false);
+    }
+  }
+
+  async function handleDelete(documentId: string): Promise<void> {
+    if (confirmDeleteId !== documentId) {
+      setConfirmDeleteId(documentId);
+      setDocumentActionMessage("Select Confirm delete to remove this document and its indexed chunks.");
+      return;
+    }
+    setDeletingId(documentId);
+    setDocumentActionMessage("");
+    try {
+      const response = await fetch(`${apiBase}/documents/${documentId}`, { method: "DELETE" });
+      const payload = (await response.json()) as { message?: string };
+      if (!response.ok) throw new Error(payload.message ?? "Could not delete document.");
+      setConfirmDeleteId(null);
+      setDocumentActionMessage(payload.message ?? "Document and indexed chunks deleted.");
+      await loadDocuments();
+    } catch (error) {
+      setDocumentActionMessage(error instanceof Error ? error.message : "Could not delete document.");
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -353,10 +378,23 @@ export default function App() {
                 <time dateTime={document.createdAt}>
                   {new Date(document.createdAt).toLocaleDateString()}
                 </time>
+                <button
+                  className="delete-button"
+                  type="button"
+                  disabled={deletingId === document.id}
+                  onClick={() => void handleDelete(document.id)}
+                >
+                  {deletingId === document.id
+                    ? "Deleting…"
+                    : confirmDeleteId === document.id
+                      ? "Confirm delete"
+                      : "Delete"}
+                </button>
               </article>
             ))}
           </div>
         )}
+        {documentActionMessage && <p className="search-message" role="status">{documentActionMessage}</p>}
       </section>
 
       <footer>
