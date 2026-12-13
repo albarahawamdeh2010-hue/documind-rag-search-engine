@@ -145,10 +145,14 @@ export default function App() {
     setDocumentActionMessage("");
     try {
       const response = await fetch(`${apiBase}/documents/${documentId}`, { method: "DELETE" });
-      const payload = (await response.json()) as { message?: string };
+      const payload = (await response.json()) as { message?: string; originalFileRemoved?: boolean };
       if (!response.ok) throw new Error(payload.message ?? "Could not delete document.");
       setConfirmDeleteId(null);
-      setDocumentActionMessage(payload.message ?? "Document and indexed chunks deleted.");
+      setDocumentActionMessage(
+        payload.originalFileRemoved === false
+          ? "Document and chunks deleted, but the original file could not be removed."
+          : "Document and indexed chunks deleted.",
+      );
       await loadDocuments();
     } catch (error) {
       setDocumentActionMessage(error instanceof Error ? error.message : "Could not delete document.");
