@@ -33,6 +33,7 @@ testCase("search uses parameterized SQL and maps source provenance", async () =>
           end_offset: 80,
           token_count: 12,
           snippet: "Evidence <b>snippet</b>",
+          content: "Evidence passage content",
           score: "0.42",
         }],
       };
@@ -47,4 +48,30 @@ testCase("search uses parameterized SQL and maps source provenance", async () =>
   assert.equal(results[0]?.documentName, "handbook.pdf");
   assert.equal(results[0]?.pageNumber, 4);
   assert.equal(results[0]?.score, 0.42);
+});
+
+testCase("hybrid retrieval combines vector and lexical rankings", async () => {
+  let capturedQuery = "";
+  let capturedValues: unknown[] = [];
+  const fakePool = {
+    query: async (query: string, values: unknown[]) => {
+      capturedQuery = query;
+      capturedValues = values;
+      return { rows: [] };
+    },
+  };
+  const fakeEmbeddings = {
+    isConfigured: () => true,
+    embedTexts: async () => [Array.from({ length: 768 }, () => 0.2)],
+  };
+  const service = new SearchService(fakePool as never, fakeEmbeddings as never);
+  const results = await service.search("semantic search query", 6);
+
+  assert.deepEqual(results, []);
+  assert.match(capturedQuery, /semantic AS/);
+  assert.match(capturedQuery, /vector_cosine_ops|<=>/);
+  assert.match(capturedQuery, /UNION ALL/);
+  assert.equal(capturedValues[0], "semantic search query");
+  assert.equal(capturedValues[1], 6);
+  assert.equal(String(capturedValues[2]).startsWith("["), true);
 });
