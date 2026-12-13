@@ -225,7 +225,7 @@ export default function App() {
                   <strong>{result.documentName}</strong>
                   <span>{result.pageNumber === null ? "Text document" : `Page ${result.pageNumber}`}</span>
                 </div>
-                <p>{result.snippet.replace(/<\\/?b>/g, "")}</p>
+                <p>{result.snippet.replace(/<\/?b>/g, "")}</p>
                 <span className="search-result-meta">{result.tokenCount} words · source offsets {result.startOffset}–{result.endOffset}</span>
               </article>
             ))}
