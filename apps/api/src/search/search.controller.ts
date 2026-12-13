@@ -20,7 +20,7 @@ export class SearchController {
       throw new BadRequestException("Search result limit must be a number.");
     }
     return {
-      mode: "keyword",
+      mode: this.searchService.isHybridSearchConfigured() ? "hybrid" : "keyword",
       results: await this.searchService.search(body.query, limit),
     };
   }
