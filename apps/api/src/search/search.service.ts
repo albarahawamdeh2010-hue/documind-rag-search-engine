@@ -124,7 +124,7 @@ export class SearchService {
            c.id AS chunk_id,
            ROW_NUMBER() OVER (ORDER BY c.embedding <=> $3::vector ASC) AS position
          FROM document_chunks c
-         WHERE c.embedding IS NOT NULL
+         WHERE c.embedding IS NOT NULL AND c.embedding_model = $4
          ORDER BY c.embedding <=> $3::vector ASC
          LIMIT $2
        ),
@@ -159,7 +159,7 @@ export class SearchService {
        INNER JOIN documents d ON d.id = c.document_id
        ORDER BY fused.score DESC, c.created_at DESC
        LIMIT $2`,
-      [query, limit, vector],
+      [query, limit, vector, this.embeddingService.getModelName()],
     );
   }
 }
