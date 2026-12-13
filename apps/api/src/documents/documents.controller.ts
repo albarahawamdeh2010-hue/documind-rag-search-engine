@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Controller,
   Get,
+  Param,
   Post,
   UploadedFile,
   UseInterceptors,
@@ -71,6 +72,11 @@ export class DocumentsController {
   ): Promise<DocumentSummary> {
     if (!file) throw new BadRequestException("Choose a PDF or TXT file to upload.");
     return this.documentsService.saveUpload(file);
+  }
+
+  @Get(":id/chunks")
+  async listChunks(@Param("id") id: string) {
+    return this.documentsService.listChunks(id);
   }
 
   @Get()
