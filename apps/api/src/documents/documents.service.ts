@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Inject,
   Injectable,
+  NotFoundException,
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
@@ -164,7 +165,7 @@ export class DocumentsService {
         [documentId],
       );
       if (document.rowCount === 0) {
-        throw new BadRequestException("Document was not found or has no indexed chunks.");
+        throw new NotFoundException("Document was not found.");
       }
     }
     return result.rows.map((row) => ({
