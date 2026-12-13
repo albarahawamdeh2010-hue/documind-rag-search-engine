@@ -13,12 +13,16 @@ export class OllamaEmbeddingService {
     return Boolean(process.env.OLLAMA_BASE_URL?.trim());
   }
 
+  getModelName(): string {
+    return process.env.OLLAMA_EMBEDDING_MODEL?.trim() || DEFAULT_EMBEDDING_MODEL;
+  }
+
   async embedTexts(texts: string[]): Promise<number[][] | null> {
     if (texts.length === 0) return [];
     const baseUrl = process.env.OLLAMA_BASE_URL?.trim().replace(/\/+$/, "");
     if (!baseUrl) return null;
 
-    const model = process.env.OLLAMA_EMBEDDING_MODEL?.trim() || DEFAULT_EMBEDDING_MODEL;
+    const model = this.getModelName();
     let response: Response;
     try {
       response = await fetch(`${baseUrl}/api/embed`, {
