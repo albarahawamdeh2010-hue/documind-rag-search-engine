@@ -97,6 +97,7 @@ The embedding model is expected to return 768 dimensions to match the pgvector c
 - `POST /api/search`: ranked evidence retrieval. Body: `{"query":"your search terms","limit":8}`.
 - `POST /api/answers`: evidence-grounded answer generation. Body: `{"question":"your question","limit":8}`. Requires local Ollama configuration.
 - `POST /api/evaluations/retrieval`: evaluate labelled queries. Body: `{"k":5,"cases":[{"query":"deployment approval","relevantChunkIds":["chunk-uuid"]}]}`. Returns per-query and macro-averaged precision@k, recall@k, MRR, and nDCG@k.
+- `POST /api/evaluations/answers`: compare labelled answers and cited chunk IDs against reference answers and relevant source IDs; returns token-overlap F1 and citation precision/recall/F1.
 
 PDF page numbers and chunk offsets are retained with retrieved passages so citations can identify the evidence source. Search snippets are rendered as plain text. Scanned PDFs without extractable text are rejected; OCR is not included yet.
 
