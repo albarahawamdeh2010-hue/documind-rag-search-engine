@@ -12,8 +12,8 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { extname, resolve } from "node:path";
-import { DocumentsService, ensureUploadDirectory } from "./documents.service";
-import type { DocumentSummary } from "./document.types";
+import { DocumentsService, ensureUploadDirectory } from "./documents.service.js";
+import type { DocumentSummary } from "./document.types.js";
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
