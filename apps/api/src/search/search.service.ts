@@ -38,7 +38,7 @@ type SearchRow = {
 export class SearchService {
   constructor(
     @Inject(DATABASE_POOL) private readonly pool: Pool | null,
-    private readonly embeddingService: OllamaEmbeddingService = new OllamaEmbeddingService(),
+    @Inject(OllamaEmbeddingService) private readonly embeddingService: OllamaEmbeddingService = new OllamaEmbeddingService(),
   ) {}
 
   isHybridSearchConfigured(): boolean {
