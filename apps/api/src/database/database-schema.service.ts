@@ -41,9 +41,13 @@ export class DatabaseSchemaService implements OnModuleInit, OnModuleDestroy {
         content TEXT NOT NULL,
         search_vector TSVECTOR GENERATED ALWAYS AS (to_tsvector('english', content)) STORED,
         embedding VECTOR(768),
+        embedding_model TEXT,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         UNIQUE (document_id, chunk_index)
       );
+
+      ALTER TABLE document_chunks
+        ADD COLUMN IF NOT EXISTS embedding_model TEXT;
 
       CREATE INDEX IF NOT EXISTS document_chunks_document_idx
         ON document_chunks (document_id, chunk_index);
