@@ -68,7 +68,11 @@ export class DocumentsService {
           extracted.pageCount,
         ],
       );
-      return this.toSummary(result.rows[0]);
+      const savedDocument = result.rows[0];
+      if (!savedDocument) {
+        throw new Error("The database did not return the saved document.");
+      }
+      return this.toSummary(savedDocument);
     } catch (error) {
       await unlink(file.path).catch(() => undefined);
       throw error;
