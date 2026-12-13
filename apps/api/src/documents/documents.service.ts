@@ -136,6 +136,36 @@ export class DocumentsService {
     }
   }
 
+  async deleteDocument(documentId: string) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(documentId)) {
+      throw new BadRequestException("Document ID must be a valid UUID.");
+    }
+    if (!this.pool) {
+      throw new ServiceUnavailableException("Database is not configured.");
+    }
+
+    const lookup = await this.pool.query<{ stored_name: string }>(
+      "SELECT stored_name FROM documents WHERE id = $1",
+      [documentId],
+    );
+    const storedName = lookup.rows[0]?.stored_name;
+    if (!storedName) throw new NotFoundException("Document was not found.");
+    if (!/^[0-9a-f-]{36}\.(pdf|txt)$/i.test(storedName)) {
+      throw new BadRequestException("Stored document path failed safety validation.");
+    }
+
+    await this.pool.query("DELETE FROM documents WHERE id = $1", [documentId]);
+    let originalFileRemoved = true;
+    try {
+      await unlink(resolve(getUploadDirectory(), storedName));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+        originalFileRemoved = false;
+      }
+    }
+    return { documentId, deleted: true, originalFileRemoved };
+  }
+
   async reindexDocument(documentId: string) {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(documentId)) {
       throw new BadRequestException("Document ID must be a valid UUID.");
