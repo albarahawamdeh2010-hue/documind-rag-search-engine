@@ -13,6 +13,7 @@ type DocumentSummary = {
   mimeType: string;
   sizeBytes: number;
   pageCount: number | null;
+  chunkCount: number;
   createdAt: string;
 };
 
@@ -161,7 +162,7 @@ export default function App() {
                   <strong>{document.originalName}</strong>
                   <p>
                     {formatBytes(document.sizeBytes)}
-                    {document.pageCount === null ? "" : ` · ${document.pageCount} pages`}
+                    {document.pageCount === null ? "" : ` · ${document.pageCount} pages`}{` · ${document.chunkCount} chunks`}
                   </p>
                 </div>
                 <time dateTime={document.createdAt}>
