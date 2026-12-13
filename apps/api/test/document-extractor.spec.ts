@@ -13,6 +13,7 @@ test("extracts UTF-8 text files and normalizes line endings", async () => {
     const result = await extractDocument(filePath, "text/plain");
     assert.equal(result.text, "First line\nSecond line");
     assert.equal(result.pageCount, null);
+    assert.deepEqual(result.pages, []);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
