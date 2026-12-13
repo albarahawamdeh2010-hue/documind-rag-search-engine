@@ -1,9 +1,15 @@
 import { readFile } from "node:fs/promises";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 
+export type ExtractedPage = {
+  pageNumber: number;
+  text: string;
+};
+
 export type ExtractionResult = {
   text: string;
   pageCount: number | null;
+  pages: ExtractedPage[];
 };
 
 export async function extractDocument(
@@ -23,7 +29,11 @@ export async function extractDocument(
       throw new Error("The text document must use valid UTF-8 encoding.");
     }
     if (!text.trim()) throw new Error("The uploaded document contains no text.");
-    return { text: text.replace(/\r\n?/g, "\n"), pageCount: null };
+    return {
+      text: text.replace(/\r\n?/g, "\n"),
+      pageCount: null,
+      pages: [],
+    };
   }
 
   if (mimeType !== "application/pdf") {
@@ -40,7 +50,7 @@ export async function extractDocument(
   });
   const pdf = await loadingTask.promise;
   try {
-    const pages: string[] = [];
+    const pages: ExtractedPage[] = [];
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
       const page = await pdf.getPage(pageNumber);
       const content = await page.getTextContent();
@@ -50,18 +60,18 @@ export async function extractDocument(
         .join(" ")
         .replace(/\s+/g, " ")
         .trim();
-      pages.push(pageText);
+      pages.push({ pageNumber, text: pageText });
       page.cleanup();
     }
 
-    const text = pages.map((page, index) =>
-      `[Page ${index + 1}]\n${page}`,
+    const text = pages.map((page) =>
+      `[Page ${page.pageNumber}]\n${page.text}`,
     ).join("\n\n").trim();
 
     if (!text.replace(/\[Page \d+\]/g, "").trim()) {
       throw new Error("No extractable text was found in this PDF.");
     }
-    return { text, pageCount: pdf.numPages };
+    return { text, pageCount: pdf.numPages, pages };
   } finally {
     await pdf.destroy();
   }
