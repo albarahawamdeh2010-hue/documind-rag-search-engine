@@ -1,12 +1,12 @@
-import { BadRequestException, Injectable } from "@nestjs/common";
+import { BadRequestException, Inject, Injectable } from "@nestjs/common";
 import { SearchService } from "../search/search.service.js";
 import { OllamaChatService } from "../ai/ollama-chat.service.js";
 
 @Injectable()
 export class AnswersService {
   constructor(
-    private readonly searchService: SearchService,
-    private readonly chatService: OllamaChatService,
+    @Inject(SearchService) private readonly searchService: SearchService,
+    @Inject(OllamaChatService) private readonly chatService: OllamaChatService,
   ) {}
 
   async answer(question: string, limit = 8) {
