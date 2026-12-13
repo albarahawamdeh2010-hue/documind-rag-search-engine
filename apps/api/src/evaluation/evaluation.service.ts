@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from "@nestjs/common";
+import { BadRequestException, Inject, Injectable } from "@nestjs/common";
 import { SearchService } from "../search/search.service.js";
 import { averageMetrics, evaluateRanking } from "./evaluation-metrics.js";
 import { evaluateAnswerQuality } from "./answer-evaluation-metrics.js";
@@ -17,7 +17,7 @@ export type AnswerEvaluationCase = {
 
 @Injectable()
 export class EvaluationService {
-  constructor(private readonly searchService: SearchService) {}
+  constructor(@Inject(SearchService) private readonly searchService: SearchService) {}
 
   async evaluateRetrieval(cases: RetrievalEvaluationCase[], k = 5) {
     if (!Array.isArray(cases) || cases.length < 1 || cases.length > 100) {
