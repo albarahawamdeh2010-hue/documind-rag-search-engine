@@ -1,11 +1,13 @@
 import { Global, Module } from "@nestjs/common";
 import { Pool } from "pg";
+import { DatabaseSchemaService } from "./database-schema.service";
 
 export const DATABASE_POOL = Symbol("DATABASE_POOL");
 
 @Global()
 @Module({
   providers: [
+    DatabaseSchemaService,
     {
       provide: DATABASE_POOL,
       useFactory: (): Pool | null => {
