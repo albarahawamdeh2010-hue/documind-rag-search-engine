@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { AddressInfo } from "node:net";
+import type { AddressInfo } from "node:net";
 import testCase from "node:test";
 import { NestFactory } from "@nestjs/core";
 import type { Server } from "node:http";
@@ -8,6 +8,8 @@ import { AppModule } from "../src/app.module.js";
 testCase("HTTP integration: upload, chunk, search, evaluate, abstain, and delete", {
   skip: !process.env.DATABASE_URL,
 }, async () => {
+  const previousOllamaUrl = process.env.OLLAMA_BASE_URL;
+  delete process.env.OLLAMA_BASE_URL;
   const app = await NestFactory.create(AppModule, { logger: false });
   let baseUrl = "";
   let documentId: string | undefined;
@@ -103,5 +105,7 @@ testCase("HTTP integration: upload, chunk, search, evaluate, abstain, and delete
       await fetch(`${baseUrl}/api/documents/${documentId}`, { method: "DELETE" }).catch(() => undefined);
     }
     await app.close();
+    if (previousOllamaUrl === undefined) delete process.env.OLLAMA_BASE_URL;
+    else process.env.OLLAMA_BASE_URL = previousOllamaUrl;
   }
 });
