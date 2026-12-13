@@ -8,6 +8,7 @@ DocuMind is an evidence-focused document processing and retrieval-augmented gene
 
 - PDF and UTF-8 TXT upload with a 10 MB file-size limit.
 - PDF text extraction with page-level provenance.
+- Optional local OCRmyPDF/Tesseract fallback for image-only PDFs.
 - Overlapping document chunks with stable indexes and source character offsets.
 - Atomic persistence of document metadata and chunks in PostgreSQL.
 - PostgreSQL full-text search with ranked passages and source snippets.
@@ -19,7 +20,7 @@ DocuMind is an evidence-focused document processing and retrieval-augmented gene
 - React interface for uploading documents, viewing the library, and searching evidence.
 - GitHub Actions build, test, dependency-audit, and PostgreSQL integration checks.
 
-Features that depend on a local Ollama model are opt-in. Without Ollama, document ingestion and keyword search work without paid AI services.
+Features that depend on local OCR or a local Ollama model are opt-in. Without them, document ingestion and keyword search work without paid AI services.
 
 ## Technology
 
@@ -29,6 +30,7 @@ Features that depend on a local Ollama model are opt-in. Without Ollama, documen
 - **HTML / CSS:** responsive web interface
 - **PostgreSQL + pgvector:** document chunks, full-text search, vector storage, and HNSW indexing
 - **Ollama (optional):** local embeddings and answer generation; no hosted AI API is required
+- **OCRmyPDF + Tesseract (optional):** local OCR for scanned PDFs
 
 ## Repository layout
 
@@ -45,6 +47,7 @@ docs/        Architecture and development notes
 - npm 10 or newer
 - Docker Desktop or Docker Engine with Compose
 - Optional: Ollama installed locally for vector search and answer generation
+- Optional: OCRmyPDF and Tesseract installed locally for scanned-PDF OCR
 
 ## Local development
 
@@ -88,6 +91,17 @@ Keyword search works without an AI model. To enable embeddings and grounded answ
 
 The embedding model is expected to return 768 dimensions to match the pgvector column. When enabled, document chunks and search questions are sent to the configured local Ollama endpoint, not to a hosted AI provider. If the local model service is not configured, the application stays in keyword-search mode.
 
+## Optional local OCR setup
+
+Scanned/image-only PDFs can be processed without a paid OCR API:
+
+1. Install **OCRmyPDF** and **Tesseract** on the same machine that runs the API. OCRmyPDF also requires its documented system dependencies (including Ghostscript and PDF rendering tools); follow its official installation guide for your operating system.
+2. Confirm the `ocrmypdf` executable is available on your PATH.
+3. Set `OCR_ENABLED=true` in `.env`. If the executable is installed elsewhere, set `OCRMY_PDF_PATH` to its full executable path.
+4. Restart the API and upload the scanned PDF normally.
+
+OCR is disabled by default. DocuMind invokes the local executable with shell execution disabled, one OCR worker, a bounded processing timeout, and image-size limits. OCR is attempted only when the PDF has no extractable text at all; mixed PDFs containing both selectable text and image-only pages are not OCR'd page-by-page in this version. The extracted OCR text is subject to the same 5 MB text limit and page provenance is retained from OCRmyPDF's page separators. If OCRmyPDF is missing or OCR fails, the upload is rejected with an actionable error and the temporary OCR files are cleaned up.
+
 ## API
 
 - `GET /api/health`: application and database health.
@@ -101,11 +115,11 @@ The embedding model is expected to return 768 dimensions to match the pgvector c
 - `POST /api/evaluations/retrieval`: evaluate labelled queries. Body: `{"k":5,"cases":[{"query":"deployment approval","relevantChunkIds":["chunk-uuid"]}]}`. Returns per-query and macro-averaged precision@k, recall@k, MRR, and nDCG@k.
 - `POST /api/evaluations/answers`: compare labelled answers and cited chunk IDs against reference answers and relevant source IDs; returns token-overlap F1 and citation precision/recall/F1.
 
-PDF page numbers and chunk offsets are retained with retrieved passages so citations can identify the evidence source. Search snippets are rendered as plain text. Scanned PDFs without extractable text are rejected; OCR is not included yet.
+PDF page numbers and chunk offsets are retained with retrieved passages so citations can identify the evidence source. Search snippets are rendered as plain text.
 
 ## Zero-cost portfolio setup
 
-DocuMind is published as a public source-code portfolio project. It does not require paid hosting, a paid database, or a hosted AI API to run locally. Docker Compose provides a local PostgreSQL/pgvector database; Ollama is an optional local model service.
+DocuMind is published as a public source-code portfolio project. It does not require paid hosting, a paid database, or a hosted AI API to run locally. Docker Compose provides a local PostgreSQL/pgvector database; Ollama and OCRmyPDF/Tesseract are optional local integrations.
 
 There is no hosted public API or database in this portfolio setup. Anyone choosing to deploy it can select and pay for their own hosting, storage, or provider services. The repository itself does not create paid resources.
 
@@ -117,7 +131,7 @@ npm test
 npm audit --audit-level=high
 ```
 
-GitHub Actions runs dependency auditing, API/frontend builds, unit tests, and PostgreSQL/pgvector integration checks on pushes and pull requests to `main`. Passing a build or unit test suite does not by itself prove that a local Ollama model will produce correct answers; retrieval and answer quality are evaluated separately.
+GitHub Actions runs dependency auditing, API/frontend builds, unit tests, and PostgreSQL/pgvector integration checks on pushes and pull requests to `main`. Passing a build or unit test suite does not by itself prove that a local Ollama model will produce correct answers; retrieval and answer quality are evaluated separately. OCR unit tests exercise the local process boundary and page-provenance parsing using a fake OCR executable; a real OCRmyPDF/Tesseract installation and scanned-document corpus should still be smoke-tested on the machine where OCR is enabled.
 
 See [the retrieval evaluation guide](docs/evaluation.md) for how to create a labelled gold set, run benchmarks, and interpret retrieval metrics.
 
@@ -125,7 +139,7 @@ See [the retrieval evaluation guide](docs/evaluation.md) for how to create a lab
 
 - Preserve document, page, chunk, and source-offset provenance.
 - Use parameterized SQL and transactional document/chunk writes.
-- Keep local AI integrations opt-in and make provider data flows explicit.
+- Keep local AI and OCR integrations opt-in and make provider data flows explicit.
 - Treat model output as untrusted; validate citation identifiers against retrieved passages.
 - Abstain rather than invent evidence when retrieval is empty or citations are invalid.
 - Separate retrieval quality, answer relevance, faithfulness, and citation correctness.

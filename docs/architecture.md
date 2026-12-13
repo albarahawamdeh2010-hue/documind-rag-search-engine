@@ -13,12 +13,13 @@ PostgreSQL with pgvector is the primary persistence and retrieval layer. The web
 
 1. Validate the uploaded file extension, MIME type, size, and content.
 2. Extract UTF-8 text or PDF text while retaining PDF page numbers.
-3. Reject empty, oversized, unsupported, and non-extractable documents.
-4. Split source text into overlapping chunks.
-5. Record each chunk's stable index, page number, source character offsets, and approximate word count.
-6. Persist the document and all chunks in a single database transaction.
+3. If a PDF contains no selectable text and local OCR is explicitly enabled, invoke OCRmyPDF/Tesseract with bounded execution settings and parse page-separated sidecar text.
+4. Reject empty, oversized, unsupported, and non-extractable documents.
+5. Split source text into overlapping chunks.
+6. Record each chunk's stable index, page number, source character offsets, and approximate word count.
+7. Persist the document and all chunks in a single database transaction.
 
-The extractor enforces a 10 MB upload limit at the API boundary, a 500-page PDF limit, and a 5 MB extracted-text limit. Scanned PDFs requiring OCR are not supported in this milestone.
+The extractor enforces a 10 MB upload limit at the API boundary, a 500-page PDF limit, and a 5 MB extracted-text limit. OCR is opt-in through `OCR_ENABLED=true`; it requires a local OCRmyPDF/Tesseract installation and is attempted only for PDFs with no selectable text. OCR has a configurable timeout (default 120 seconds, maximum 5 minutes), one worker, a 30-second per-page Tesseract timeout, and image pixel limits. Temporary input/output files are isolated in a generated temporary directory and removed after processing. Mixed PDFs with some text-bearing pages and some image-only pages are not OCR'd page-by-page in this version.
 
 ## Retrieval
 
@@ -49,7 +50,7 @@ Each benchmark case includes a query and one or more relevant chunk IDs. The API
 
 Keyword search works without an AI provider. Optional embeddings and answer generation use a locally running Ollama instance at a configurable base URL. The defaults are `nomic-embed-text` for embeddings and `qwen2.5:3b` for chat. The Ollama settings are commented out in `.env.example`, so no model service is contacted by default.
 
-When enabled, document chunks and search questions are sent only to the configured local Ollama endpoint. The embedding model name is stored with each vector, and semantic retrieval filters to the active model so incompatible embedding spaces are not mixed. A reindex endpoint regenerates stale or missing vectors when the configured model changes. No hosted AI API key or paid service is required by the local setup. Development should use public or synthetic sample documents rather than sensitive files.
+When enabled, document chunks and search questions are sent only to the configured local Ollama endpoint. OCR is also local: when enabled, the API launches the configured OCRmyPDF executable on the machine running the API; documents are not uploaded to a cloud OCR provider. The OCR executable must be trusted and installed locally. The embedding model name is stored with each vector, and semantic retrieval filters to the active model so incompatible embedding spaces are not mixed. A reindex endpoint regenerates stale or missing vectors when the configured model changes. No hosted AI API key or paid service is required by the local setup. Development should use public or synthetic sample documents rather than sensitive files.
 
 ## Database schema
 
