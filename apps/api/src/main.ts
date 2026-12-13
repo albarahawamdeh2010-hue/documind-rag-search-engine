@@ -17,8 +17,9 @@ async function bootstrap(): Promise<void> {
     origin: process.env.WEB_ORIGIN ?? "http://localhost:5173",
   });
   const port = Number(process.env.PORT ?? 3001);
-  await app.listen(port, "0.0.0.0");
-  console.log(`DocuMind API listening on port ${port}`);
+  const host = process.env.HOST ?? "127.0.0.1";
+  await app.listen(port, host);
+  console.log(`DocuMind API listening on ${host}:${port}`);
 }
 
 void bootstrap();

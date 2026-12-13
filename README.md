@@ -75,6 +75,10 @@ docs/        Architecture and development notes
 
 The API creates its application tables and indexes when it starts with a configured `DATABASE_URL`.
 
+## Network exposure and authentication
+
+The API binds to `127.0.0.1` by default so the unauthenticated development service is reachable only from the same machine. This project does not yet implement user authentication, authorization, or multi-tenant data isolation. Do not expose it directly to a LAN or the public internet. A deployment must first add an authentication/authorization layer and appropriate reverse-proxy, rate-limit, and upload controls; only then should its `HOST` be deliberately configured for the deployment environment.
+
 ## Optional local AI setup
 
 Keyword search works without an AI model. To enable embeddings and grounded answer generation without paying for a hosted API:

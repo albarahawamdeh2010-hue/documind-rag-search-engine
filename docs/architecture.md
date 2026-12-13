@@ -46,9 +46,11 @@ The labelled retrieval benchmark endpoint reports:
 
 Each benchmark case includes a query and one or more relevant chunk IDs. The API returns per-case scores and macro-averaged results. These metrics measure retrieval ordering against labelled evidence; they do not measure answer truthfulness or replace human review.
 
-## Provider and privacy boundary
+## Provider, network, and privacy boundary
 
 Keyword search works without an AI provider. Optional embeddings and answer generation use a locally running Ollama instance at a configurable base URL. The defaults are `nomic-embed-text` for embeddings and `qwen2.5:3b` for chat. The Ollama settings are commented out in `.env.example`, so no model service is contacted by default.
+
+The API binds to `127.0.0.1` by default. The project has no authentication, authorization, or multi-tenant isolation, so it must not be exposed directly to a LAN or the public internet. Any deployment that needs network access must first add an authentication and authorization layer plus appropriate reverse-proxy, rate-limit, and upload controls, then explicitly configure its host binding.
 
 When enabled, document chunks and search questions are sent only to the configured local Ollama endpoint. OCR is also local: when enabled, the API launches the configured OCRmyPDF executable on the machine running the API; documents are not uploaded to a cloud OCR provider. The OCR executable must be trusted and installed locally. The embedding model name is stored with each vector, and semantic retrieval filters to the active model so incompatible embedding spaces are not mixed. A reindex endpoint regenerates stale or missing vectors when the configured model changes. No hosted AI API key or paid service is required by the local setup. Development should use public or synthetic sample documents rather than sensitive files.
 
