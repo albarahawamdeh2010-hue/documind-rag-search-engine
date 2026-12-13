@@ -10,7 +10,7 @@ testCase("HTTP integration: upload, chunk, search, evaluate, abstain, and delete
 }, async () => {
   const previousOllamaUrl = process.env.OLLAMA_BASE_URL;
   delete process.env.OLLAMA_BASE_URL;
-  const app = await NestFactory.create(AppModule, { logger: false });
+  const app = await NestFactory.create(AppModule, { logger: ["error"] });
   let baseUrl = "";
   let documentId: string | undefined;
 
