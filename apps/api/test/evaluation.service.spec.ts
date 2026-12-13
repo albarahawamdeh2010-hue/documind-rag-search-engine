@@ -37,3 +37,18 @@ testCase("rejects invalid evaluation input before searching", async () => {
     relevantChunkIds: [],
   }], 5), BadRequestException);
 });
+
+testCase("evaluates answer overlap and citation precision/recall", () => {
+  const search = { search: async () => [], isHybridSearchConfigured: () => false };
+  const service = new EvaluationService(search as never);
+  const result = service.evaluateAnswers([{
+    answer: "The policy starts in January.",
+    referenceAnswer: "The policy begins in January.",
+    citedChunkIds: ["source-1", "source-extra"],
+    relevantChunkIds: ["source-1"],
+  }]);
+  assert.equal(result.caseCount, 1);
+  assert.equal(result.aggregate.citationPrecision, 0.5);
+  assert.equal(result.aggregate.citationRecall, 1);
+  assert.match(result.note, /do not prove semantic faithfulness/);
+});
