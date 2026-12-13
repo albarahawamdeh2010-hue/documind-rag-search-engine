@@ -10,7 +10,6 @@ import { FileInterceptor } from "@nestjs/platform-express";
 import { diskStorage } from "multer";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir } from "node:fs/promises";
 import { extname, resolve } from "node:path";
 import { DocumentsService, ensureUploadDirectory } from "./documents.service.js";
 import type { DocumentSummary } from "./document.types.js";
@@ -29,7 +28,7 @@ function uploadDirectory(): string {
 function validateFile(
   _request: Express.Request,
   file: Express.Multer.File,
-  callback: (error: Error | null, acceptFile: boolean) => void,
+  callback: (error: Error | null, acceptFile?: boolean) => void,
 ): void {
   const extension = extname(file.originalname).toLowerCase();
   const validPdf = extension === ".pdf" && file.mimetype === "application/pdf";
