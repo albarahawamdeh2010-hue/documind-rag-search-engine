@@ -17,6 +17,7 @@ export type SearchResult = {
   endOffset: number;
   tokenCount: number;
   snippet: string;
+  content: string;
   score: number;
 };
 
@@ -29,6 +30,7 @@ type SearchRow = {
   end_offset: number;
   token_count: number;
   snippet: string;
+  content: string;
   score: number | string;
 };
 
@@ -70,6 +72,7 @@ export class SearchService {
       endOffset: row.end_offset,
       tokenCount: row.token_count,
       snippet: row.snippet,
+      content: row.content,
       score: Number(row.score),
     }));
   }
@@ -84,6 +87,7 @@ export class SearchService {
          c.start_offset,
          c.end_offset,
          c.token_count,
+         c.content,
          ts_headline(
            'english',
            c.content,
