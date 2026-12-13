@@ -59,6 +59,14 @@ docs/        Architecture and development notes
 
 The API health response reports database connectivity separately from application availability.
 
+## Zero-cost portfolio setup
+
+DocuMind is published as a public source-code portfolio project. It does not currently have a hosted public API or hosted database, and no paid hosting is required to evaluate or run it locally.
+
+The complete development stack runs on a developer's machine with Docker Compose and the commands above. This keeps the database, uploaded documents, and extracted content under the operator's control. The repository includes a GitHub Actions workflow for automated build and test checks.
+
+A future operator can deploy the API and database to hosting they choose and configure their own connection strings. Any hosting, database, storage, or AI-provider charges belong to that operator and are not required by this repository's local development setup.
+
 ## Document ingestion API
 
 - `POST /api/documents/upload`: multipart form upload with field name `file`; accepts PDF and UTF-8 TXT files up to 10 MB.
