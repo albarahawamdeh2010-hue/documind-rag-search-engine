@@ -36,20 +36,29 @@ export class DocumentsService {
       );
     }
 
-    try {
-      if (file.size <= 0 || file.size > MAX_FILE_BYTES) {
-        throw new BadRequestException("The file must be between 1 byte and 10 MB.");
-      }
+    if (file.size <= 0 || file.size > MAX_FILE_BYTES) {
+      await unlink(file.path).catch(() => undefined);
+      throw new BadRequestException("The file must be between 1 byte and 10 MB.");
+    }
 
-      const extracted = await extractDocument(file.path, file.mimetype);
-      const id = randomUUID();
+    let extracted;
+    try {
+      extracted = await extractDocument(file.path, file.mimetype);
+    } catch (error) {
+      await unlink(file.path).catch(() => undefined);
+      throw new BadRequestException(
+        error instanceof Error ? error.message : "The document could not be read.",
+      );
+    }
+
+    try {
       const result = await this.pool.query<StoredDocumentRow>(
         `INSERT INTO documents
           (id, original_name, stored_name, mime_type, size_bytes, extracted_text, page_count)
          VALUES ($1, $2, $3, $4, $5, $6, $7)
          RETURNING id, original_name, mime_type, size_bytes, page_count, created_at`,
         [
-          id,
+          randomUUID(),
           file.originalname,
           file.filename,
           file.mimetype,
@@ -58,14 +67,9 @@ export class DocumentsService {
           extracted.pageCount,
         ],
       );
-
       return this.toSummary(result.rows[0]);
     } catch (error) {
       await unlink(file.path).catch(() => undefined);
-      if (error instanceof BadRequestException) throw error;
-      if (error instanceof Error && /valid PDF|extractable text|no text|UTF-8|plain-text|Only PDF/.test(error.message)) {
-        throw new BadRequestException(error.message);
-      }
       throw error;
     }
   }
@@ -94,11 +98,5 @@ export class DocumentsService {
 }
 
 export async function ensureUploadDirectory(): Promise<void> {
-  const apiDirectory = existsSync(resolve(process.cwd(), "apps/api"))
-    ? resolve(process.cwd(), "apps/api")
-    : process.cwd();
-  const directory = resolve(
-    process.env.UPLOAD_DIR ?? resolve(apiDirectory, "../../uploads"),
-  );
-  await mkdir(directory, { recursive: true });
+  await mkdir(getUploadDirectory(), { recursive: true });
 }
