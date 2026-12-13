@@ -7,6 +7,18 @@ type Health = {
   timestamp: string;
 };
 
+type SearchResult = {
+  chunkId: string;
+  documentId: string;
+  documentName: string;
+  pageNumber: number | null;
+  startOffset: number;
+  endOffset: number;
+  tokenCount: number;
+  snippet: string;
+  score: number;
+};
+
 type DocumentSummary = {
   id: string;
   originalName: string;
@@ -27,6 +39,11 @@ export default function App() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadMessage, setUploadMessage] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
+  const [searchMode, setSearchMode] = useState<"keyword" | "hybrid" | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [searchMessage, setSearchMessage] = useState("");
 
   async function loadDocuments(): Promise<void> {
     const response = await fetch(`${apiBase}/documents`);
@@ -54,6 +71,42 @@ export default function App() {
     loadDocuments().catch(() => undefined);
     return () => controller.abort();
   }, []);
+
+  async function handleSearch(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (searchQuery.trim().length < 2) {
+      setSearchMessage("Enter at least two characters to search.");
+      return;
+    }
+    setSearching(true);
+    setSearchMessage("");
+    try {
+      const response = await fetch(`${apiBase}/search`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ query: searchQuery, limit: 8 }),
+      });
+      const payload = (await response.json()) as {
+        mode?: "keyword" | "hybrid";
+        results?: SearchResult[];
+        message?: string;
+      };
+      if (!response.ok) throw new Error(payload.message ?? "Search failed.");
+      setSearchResults(payload.results ?? []);
+      setSearchMode(payload.mode ?? "keyword");
+      setSearchMessage(
+        payload.results?.length
+          ? `Found ${payload.results.length} matching passages.`
+          : "No matching passages found. Try different keywords.",
+      );
+    } catch (error) {
+      setSearchMessage(error instanceof Error ? error.message : "Search failed.");
+      setSearchResults([]);
+      setSearchMode(null);
+    } finally {
+      setSearching(false);
+    }
+  }
 
   async function handleUpload(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -143,6 +196,43 @@ export default function App() {
         </form>
       </section>
 
+      <section className="search-section" aria-labelledby="search-title">
+        <div className="section-heading">
+          <p className="eyebrow">EVIDENCE RETRIEVAL</p>
+          <h2 id="search-title">Search your documents</h2>
+          <p className="section-description">
+            Search indexed passages with PostgreSQL full-text ranking. Configure local Ollama embeddings to enable hybrid keyword and semantic retrieval.
+          </p>
+        </div>
+        <form className="search-form" onSubmit={handleSearch}>
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder="Ask a question or enter keywords…"
+            aria-label="Search documents"
+          />
+          <button className="upload-button" type="submit" disabled={searching || searchQuery.trim().length < 2}>
+            {searching ? "Searching…" : "Search"}
+          </button>
+        </form>
+        {searchMessage && <p className="search-message" role="status">{searchMessage}{searchMode ? ` · ${searchMode} retrieval` : ""}</p>}
+        {searchResults.length > 0 && (
+          <div className="search-results">
+            {searchResults.map((result) => (
+              <article className="search-result" key={result.chunkId}>
+                <div className="search-result-source">
+                  <strong>{result.documentName}</strong>
+                  <span>{result.pageNumber === null ? "Text document" : `Page ${result.pageNumber}`}</span>
+                </div>
+                <p>{result.snippet.replace(/<\\/?b>/g, "")}</p>
+                <span className="search-result-meta">{result.tokenCount} words · source offsets {result.startOffset}–{result.endOffset}</span>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
       <section className="documents-section" aria-labelledby="documents-title">
         <div className="section-heading">
           <p className="eyebrow">YOUR WORKSPACE</p>
@@ -176,7 +266,7 @@ export default function App() {
 
       <footer>
         <span>DocuMind · Portfolio project</span>
-        <span>External AI providers are disabled by default.</span>
+        <span>Local Ollama is optional · No paid AI API required.</span>
       </footer>
     </main>
   );
