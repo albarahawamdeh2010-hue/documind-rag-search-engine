@@ -31,7 +31,7 @@ function getUploadDirectory(): string {
 export class DocumentsService {
   constructor(
     @Inject(DATABASE_POOL) private readonly pool: Pool | null,
-    private readonly embeddingService: OllamaEmbeddingService,
+    @Inject(OllamaEmbeddingService) private readonly embeddingService: OllamaEmbeddingService,
   ) {}
 
   async saveUpload(file: Express.Multer.File): Promise<DocumentSummary> {
