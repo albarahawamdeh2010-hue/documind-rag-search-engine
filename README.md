@@ -92,6 +92,7 @@ The embedding model is expected to return 768 dimensions to match the pgvector c
 - `POST /api/documents/upload`: multipart form upload using field name `file`; accepts PDF and UTF-8 TXT.
 - `GET /api/documents`: most recent 100 document summaries, including chunk counts.
 - `GET /api/documents/:id/chunks`: source chunks with page numbers and character offsets, useful for evidence inspection and creating labelled evaluation sets.
+- `POST /api/documents/:id/reindex`: regenerate missing or stale vectors with the currently configured local embedding model.
 - `POST /api/search`: ranked evidence retrieval. Body: `{"query":"your search terms","limit":8}`.
 - `POST /api/answers`: evidence-grounded answer generation. Body: `{"question":"your question","limit":8}`. Requires local Ollama configuration.
 - `POST /api/evaluations/retrieval`: evaluate labelled queries. Body: `{"k":5,"cases":[{"query":"deployment approval","relevantChunkIds":["chunk-uuid"]}]}`. Returns per-query and macro-averaged precision@k, recall@k, MRR, and nDCG@k.
