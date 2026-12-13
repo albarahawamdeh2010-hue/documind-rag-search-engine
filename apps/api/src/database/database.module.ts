@@ -1,8 +1,8 @@
 import { Global, Module } from "@nestjs/common";
 import { Pool } from "pg";
-import { DatabaseSchemaService } from "./database-schema.service";
+import { DatabaseSchemaService } from "./database-schema.service.js";
+import { DATABASE_POOL } from "./database.tokens.js";
 
-export const DATABASE_POOL = Symbol("DATABASE_POOL");
 
 @Global()
 @Module({
