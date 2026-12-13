@@ -54,8 +54,8 @@ export class DocumentsService {
     try {
       const result = await this.pool.query<StoredDocumentRow>(
         `INSERT INTO documents
-          (id, original_name, stored_name, mime_type, size_bytes, extracted_text, page_count)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
+          (id, original_name, stored_name, mime_type, size_bytes, extracted_text, extracted_pages, page_count)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
          RETURNING id, original_name, mime_type, size_bytes, page_count, created_at`,
         [
           randomUUID(),
@@ -64,6 +64,7 @@ export class DocumentsService {
           file.mimetype,
           file.size,
           extracted.text,
+          JSON.stringify(extracted.pages),
           extracted.pageCount,
         ],
       );
