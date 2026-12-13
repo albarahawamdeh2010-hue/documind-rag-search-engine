@@ -8,8 +8,9 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, unlink } from "node:fs/promises";
 import { resolve } from "node:path";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { DATABASE_POOL } from "../database/database.tokens.js";
+import { chunkDocument } from "./document-chunker.js";
 import { extractDocument } from "./document-extractor.js";
 import type { DocumentSummary, StoredDocumentRow } from "./document.types.js";
 
@@ -51,14 +52,21 @@ export class DocumentsService {
       );
     }
 
+    const chunks = chunkDocument(extracted.text, extracted.pages);
+    const documentId = randomUUID();
+    let client: PoolClient | undefined;
+
     try {
-      const result = await this.pool.query<StoredDocumentRow>(
+      client = await this.pool.connect();
+      await client.query("BEGIN");
+
+      const result = await client.query<StoredDocumentRow>(
         `INSERT INTO documents
           (id, original_name, stored_name, mime_type, size_bytes, extracted_text, extracted_pages, page_count)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
          RETURNING id, original_name, mime_type, size_bytes, page_count, created_at`,
         [
-          randomUUID(),
+          documentId,
           file.originalname,
           file.filename,
           file.mimetype,
@@ -68,14 +76,38 @@ export class DocumentsService {
           extracted.pageCount,
         ],
       );
+
       const savedDocument = result.rows[0];
       if (!savedDocument) {
         throw new Error("The database did not return the saved document.");
       }
-      return this.toSummary(savedDocument);
+
+      for (const chunk of chunks) {
+        await client.query(
+          `INSERT INTO document_chunks
+            (id, document_id, chunk_index, page_number, start_offset, end_offset, token_count, content)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+          [
+            randomUUID(),
+            documentId,
+            chunk.chunkIndex,
+            chunk.pageNumber,
+            chunk.startOffset,
+            chunk.endOffset,
+            chunk.tokenCount,
+            chunk.content,
+          ],
+        );
+      }
+
+      await client.query("COMMIT");
+      return this.toSummary(savedDocument, chunks.length);
     } catch (error) {
+      if (client) await client.query("ROLLBACK").catch(() => undefined);
       await unlink(file.path).catch(() => undefined);
       throw error;
+    } finally {
+      client?.release();
     }
   }
 
@@ -84,20 +116,29 @@ export class DocumentsService {
       throw new ServiceUnavailableException("Database is not configured.");
     }
     const result = await this.pool.query<StoredDocumentRow>(
-      `SELECT id, original_name, mime_type, size_bytes, page_count, created_at
-       FROM documents ORDER BY created_at DESC LIMIT 100`,
+      `SELECT d.id, d.original_name, d.mime_type, d.size_bytes, d.page_count,
+              d.created_at, COUNT(c.id)::int AS chunk_count
+       FROM documents d
+       LEFT JOIN document_chunks c ON c.document_id = d.id
+       GROUP BY d.id
+       ORDER BY d.created_at DESC
+       LIMIT 100`,
     );
-    return result.rows.map((row) => this.toSummary(row));
+    return result.rows.map((row) => this.toSummary(row, Number(row.chunk_count ?? 0)));
   }
 
-  private toSummary(row: StoredDocumentRow): DocumentSummary {
+  private toSummary(row: StoredDocumentRow, chunkCount: number): DocumentSummary {
     return {
       id: row.id,
       originalName: row.original_name,
       mimeType: row.mime_type,
       sizeBytes: Number(row.size_bytes),
       pageCount: row.page_count,
-      createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : new Date(row.created_at).toISOString(),
+      chunkCount,
+      createdAt:
+        row.created_at instanceof Date
+          ? row.created_at.toISOString()
+          : new Date(row.created_at).toISOString(),
     };
   }
 }
