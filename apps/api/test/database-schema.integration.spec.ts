@@ -19,6 +19,11 @@ testCase("PostgreSQL schema is idempotent and supports provenance-aware full-tex
       "SELECT extname FROM pg_extension WHERE extname = 'vector'",
     );
     assert.equal(extension.rowCount, 1);
+    const modelColumn = await pool.query(
+      `SELECT column_name FROM information_schema.columns
+       WHERE table_name = 'document_chunks' AND column_name = 'embedding_model'`,
+    );
+    assert.equal(modelColumn.rowCount, 1);
 
     await pool.query(
       `INSERT INTO documents
