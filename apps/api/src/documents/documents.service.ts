@@ -9,9 +9,9 @@ import { existsSync } from "node:fs";
 import { mkdir, unlink } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { Pool } from "pg";
-import { DATABASE_POOL } from "../database/database.module";
-import { extractDocument } from "./document-extractor";
-import type { DocumentSummary, StoredDocumentRow } from "./document.types";
+import { DATABASE_POOL } from "../database/database.tokens.js";
+import { extractDocument } from "./document-extractor.js";
+import type { DocumentSummary, StoredDocumentRow } from "./document.types.js";
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
@@ -92,7 +92,7 @@ export class DocumentsService {
       mimeType: row.mime_type,
       sizeBytes: Number(row.size_bytes),
       pageCount: row.page_count,
-      createdAt: new Date(row.created_at).toISOString(),
+      createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : new Date(row.created_at).toISOString(),
     };
   }
 }
