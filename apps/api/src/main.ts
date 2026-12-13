@@ -3,7 +3,7 @@ import dotenv from "dotenv";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { NestFactory } from "@nestjs/core";
-import { AppModule } from "./app.module";
+import { AppModule } from "./app.module.js";
 
 const rootEnv = resolve(process.cwd(), "../../.env");
 dotenv.config({
