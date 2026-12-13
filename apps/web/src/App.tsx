@@ -19,6 +19,22 @@ type SearchResult = {
   score: number;
 };
 
+type AnswerResponse = {
+  answer: string;
+  abstained: boolean;
+  retrievalMode: "keyword" | "hybrid";
+  citations: Array<{
+    number: number;
+    chunkId: string;
+    documentId: string;
+    documentName: string;
+    pageNumber: number | null;
+    startOffset: number;
+    endOffset: number;
+    excerpt: string;
+  }>;
+};
+
 type DocumentSummary = {
   id: string;
   originalName: string;
@@ -48,6 +64,10 @@ export default function App() {
   const [searchMode, setSearchMode] = useState<"keyword" | "hybrid" | null>(null);
   const [searching, setSearching] = useState(false);
   const [searchMessage, setSearchMessage] = useState("");
+  const [question, setQuestion] = useState("");
+  const [answerResult, setAnswerResult] = useState<AnswerResponse | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [answerMessage, setAnswerMessage] = useState("");
 
   async function loadDocuments(): Promise<void> {
     const response = await fetch(`${apiBase}/documents`);
@@ -109,6 +129,33 @@ export default function App() {
       setSearchMode(null);
     } finally {
       setSearching(false);
+    }
+  }
+
+  async function handleAsk(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (question.trim().length < 2) {
+      setAnswerMessage("Enter a question with at least two characters.");
+      return;
+    }
+    setAsking(true);
+    setAnswerMessage("");
+    setAnswerResult(null);
+    try {
+      const response = await fetch(`${apiBase}/answers`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ question, limit: 8 }),
+      });
+      const payload = (await response.json()) as AnswerResponse | { message?: string };
+      if (!response.ok) {
+        throw new Error("message" in payload ? payload.message ?? "Answer generation failed." : "Answer generation failed.");
+      }
+      setAnswerResult(payload as AnswerResponse);
+    } catch (error) {
+      setAnswerMessage(error instanceof Error ? error.message : "Answer generation failed.");
+    } finally {
+      setAsking(false);
     }
   }
 
@@ -234,6 +281,50 @@ export default function App() {
               </article>
             ))}
           </div>
+        )}
+      </section>
+
+      <section className="answer-section" aria-labelledby="answer-title">
+        <div className="section-heading">
+          <p className="eyebrow">GROUNDED QUESTION ANSWERING</p>
+          <h2 id="answer-title">Ask with source evidence</h2>
+          <p className="section-description">
+            Uses a locally running Ollama chat model and retrieved passages. Answers without valid source citations are withheld.
+          </p>
+        </div>
+        <form className="search-form" onSubmit={handleAsk}>
+          <input
+            type="text"
+            value={question}
+            onChange={(event) => setQuestion(event.target.value)}
+            placeholder="Ask a question about your uploaded documents…"
+            aria-label="Ask a question about your documents"
+          />
+          <button className="upload-button" type="submit" disabled={asking || question.trim().length < 2}>
+            {asking ? "Generating…" : "Ask DocuMind"}
+          </button>
+        </form>
+        {answerMessage && <p className="search-message" role="status">{answerMessage}</p>}
+        {answerResult && (
+          <article className="answer-card" aria-live="polite">
+            <div className="answer-heading">
+              <strong>{answerResult.abstained ? "Insufficient verified evidence" : "Answer"}</strong>
+              <span>{answerResult.retrievalMode} retrieval</span>
+            </div>
+            <p>{answerResult.answer}</p>
+            {answerResult.citations.length > 0 && (
+              <div className="answer-citations">
+                <strong>Sources</strong>
+                {answerResult.citations.map((citation) => (
+                  <div className="answer-citation" key={citation.chunkId}>
+                    <span>[{citation.number}] {citation.documentName}{citation.pageNumber === null ? "" : ` · Page ${citation.pageNumber}`}</span>
+                    <p>{citation.excerpt}</p>
+                    <small>Source offsets {citation.startOffset}–{citation.endOffset}</small>
+                  </div>
+                ))}
+              </div>
+            )}
+          </article>
         )}
       </section>
 
