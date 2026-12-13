@@ -39,8 +39,9 @@ testCase("HTTP integration: upload, chunk, search, evaluate, abstain, and delete
       method: "POST",
       body: form,
     });
-    assert.equal(upload.status, 201);
-    const uploaded = await upload.json() as { id: string; chunkCount: number };
+    const uploadBody = await upload.text();
+    assert.equal(upload.status, 201, uploadBody);
+    const uploaded = JSON.parse(uploadBody) as { id: string; chunkCount: number };
     documentId = uploaded.id;
     assert.equal(uploaded.chunkCount, 1);
 
