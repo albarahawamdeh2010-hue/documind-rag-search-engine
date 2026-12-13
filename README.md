@@ -1,28 +1,37 @@
 # DocuMind
 
-DocuMind is an intelligent document processing and retrieval-augmented generation (RAG) platform. It is being developed as a staged portfolio project, with an emphasis on traceable evidence, reliable retrieval, and measurable evaluation.
+DocuMind is an evidence-focused document processing and retrieval-augmented generation (RAG) platform. It is designed to demonstrate full-stack TypeScript engineering, PostgreSQL search, vector retrieval, source provenance, and measurable answer quality.
 
-## Project status
+## Current capabilities
 
-**Milestone 1 — document ingestion:** repository foundation, API health endpoint, PDF/TXT upload, text extraction, page-level PDF provenance, PostgreSQL metadata storage, and a document-library interface. Automated tests and CI configuration are included; execution results are reported separately.
+- PDF and UTF-8 TXT upload with a 10 MB file-size limit.
+- PDF text extraction with page-level provenance.
+- Overlapping document chunks with stable indexes and source character offsets.
+- Atomic persistence of document metadata and chunks in PostgreSQL.
+- PostgreSQL full-text search with ranked passages and source snippets.
+- Optional local Ollama embeddings stored in pgvector.
+- Hybrid retrieval combining lexical and vector rankings using reciprocal-rank fusion.
+- Optional local Ollama answer generation with structured, validated source citations.
+- Abstention when no passages are retrieved or a generated answer has no valid citations.
+- React interface for uploading documents, viewing the library, and searching evidence.
+- GitHub Actions build, test, dependency-audit, and PostgreSQL integration checks.
 
-Chunking, embeddings, semantic retrieval, grounded answer generation, citations, and evaluation remain planned milestones. They are not represented as complete until implemented and tested.
+Features that depend on a local Ollama model are opt-in. Without Ollama, document ingestion and keyword search work without paid AI services.
 
 ## Technology
 
 - **TypeScript / Node.js:** NestJS API and React frontend
 - **JavaScript:** Node.js runtime and browser execution
-- **SQL:** PostgreSQL schema and queries
-- **HTML / CSS:** accessible web interface
-- **PostgreSQL + pgvector:** planned storage for document metadata and vector embeddings
-
-The initial implementation does not call an external AI provider. Provider integrations will be opt-in and configurable.
+- **SQL:** PostgreSQL schema, full-text ranking, and transactional persistence
+- **HTML / CSS:** responsive web interface
+- **PostgreSQL + pgvector:** document chunks, full-text search, vector storage, and HNSW indexing
+- **Ollama (optional):** local embeddings and answer generation; no hosted AI API is required
 
 ## Repository layout
 
 ```text
 apps/
-  api/       NestJS API
+  api/       NestJS API, document pipeline, search, and RAG services
   web/       React + Vite frontend
 docs/        Architecture and development notes
 ```
@@ -32,11 +41,12 @@ docs/        Architecture and development notes
 - Node.js 22 or newer
 - npm 10 or newer
 - Docker Desktop or Docker Engine with Compose
+- Optional: Ollama installed locally for vector search and answer generation
 
 ## Local development
 
 1. Copy `.env.example` to `.env`.
-2. Start PostgreSQL:
+2. Start PostgreSQL with pgvector:
 
    ```bash
    docker compose up -d db
@@ -57,52 +67,60 @@ docs/        Architecture and development notes
 
 5. Open the web app at http://localhost:5173 and check the API at http://localhost:3001/api/health.
 
-The API health response reports database connectivity separately from application availability.
+The API creates its application tables and indexes when it starts with a configured `DATABASE_URL`.
+
+## Optional local AI setup
+
+Keyword search works without an AI model. To enable embeddings and grounded answer generation without paying for a hosted API:
+
+1. Install and start Ollama locally.
+2. Pull the default local models:
+
+   ```bash
+   ollama pull nomic-embed-text
+   ollama pull qwen2.5:3b
+   ```
+
+3. Uncomment `OLLAMA_BASE_URL=http://localhost:11434` in `.env`. Optionally set `OLLAMA_EMBEDDING_MODEL` and `OLLAMA_CHAT_MODEL`.
+
+The embedding model is expected to return 768 dimensions to match the pgvector column. When enabled, document chunks and search questions are sent to the configured local Ollama endpoint, not to a hosted AI provider. If the local model service is not configured, the application stays in keyword-search mode.
+
+## API
+
+- `GET /api/health`: application and database health.
+- `POST /api/documents/upload`: multipart form upload using field name `file`; accepts PDF and UTF-8 TXT.
+- `GET /api/documents`: most recent 100 document summaries, including chunk counts.
+- `POST /api/search`: ranked evidence retrieval. Body: `{"query":"your search terms","limit":8}`.
+- `POST /api/answers`: evidence-grounded answer generation. Body: `{"question":"your question","limit":8}`. Requires local Ollama configuration.
+
+PDF page numbers and chunk offsets are retained with retrieved passages so citations can identify the evidence source. Search snippets are rendered as plain text. Scanned PDFs without extractable text are rejected; OCR is not included yet.
 
 ## Zero-cost portfolio setup
 
-DocuMind is published as a public source-code portfolio project. It does not currently have a hosted public API or hosted database, and no paid hosting is required to evaluate or run it locally.
+DocuMind is published as a public source-code portfolio project. It does not require paid hosting, a paid database, or a hosted AI API to run locally. Docker Compose provides a local PostgreSQL/pgvector database; Ollama is an optional local model service.
 
-The complete development stack runs on a developer's machine with Docker Compose and the commands above. This keeps the database, uploaded documents, and extracted content under the operator's control. The repository includes a GitHub Actions workflow for automated build and test checks.
+There is no hosted public API or database in this portfolio setup. Anyone choosing to deploy it can select and pay for their own hosting, storage, or provider services. The repository itself does not create paid resources.
 
-A future operator can deploy the API and database to hosting they choose and configure their own connection strings. Any hosting, database, storage, or AI-provider charges belong to that operator and are not required by this repository's local development setup.
-
-## Document ingestion API
-
-- `POST /api/documents/upload`: multipart form upload with field name `file`; accepts PDF and UTF-8 TXT files up to 10 MB.
-- `GET /api/documents`: returns the most recent 100 document summaries.
-
-PDF extraction preserves page numbers as structured page metadata. TXT files are stored as extracted text without artificial page numbers. The original uploaded files are stored in the local `uploads/` directory by default; that directory is excluded from Git. The API does not expose the original file path or extracted document text through the listing endpoint.
-
-Scanned PDFs that contain no extractable text are rejected in this milestone; OCR is not included yet.
-
-## Automated checks
+## Quality checks
 
 ```bash
 npm run build
 npm test
+npm audit --audit-level=high
 ```
 
-GitHub Actions is configured to run both commands on pushes and pull requests to `main`.
-
-## Planned milestones
-
-1. Foundation and database connectivity
-2. Secure document upload, extraction, and metadata persistence
-3. Chunking with document and page provenance
-4. Embedding generation and vector storage
-5. Semantic retrieval and ranking
-6. Evidence-grounded answers, citations, and abstention when evidence is insufficient
-7. Retrieval and answer-quality evaluation
-8. Integration tests, deployment, and documentation
+GitHub Actions runs dependency auditing, API/frontend builds, unit tests, and PostgreSQL/pgvector integration checks on pushes and pull requests to `main`. Passing a build or unit test suite does not by itself prove that a local Ollama model will produce correct answers; retrieval and answer quality are evaluated separately.
 
 ## Engineering principles
 
-- Keep document/page/chunk provenance attached to retrieved evidence.
-- Do not present demo output as evidence of real model quality.
-- Separate retrieval quality from answer quality and citation correctness.
-- Never send documents to an external AI provider unless a provider is explicitly configured.
-- Validate uploads and avoid committing secrets or private documents.
+- Preserve document, page, chunk, and source-offset provenance.
+- Use parameterized SQL and transactional document/chunk writes.
+- Keep local AI integrations opt-in and make provider data flows explicit.
+- Treat model output as untrusted; validate citation identifiers against retrieved passages.
+- Abstain rather than invent evidence when retrieval is empty or citations are invalid.
+- Separate retrieval quality, answer relevance, faithfulness, and citation correctness.
+- Do not present placeholder or demo output as proof of model quality.
+- Never commit secrets, private documents, or local uploads.
 
 ## License
 
