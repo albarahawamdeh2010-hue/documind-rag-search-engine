@@ -1,5 +1,7 @@
 # DocuMind
 
+[![DocuMind CI](https://github.com/albarahawamdeh2010-hue/documind-rag-search-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/albarahawamdeh2010-hue/documind-rag-search-engine/actions/workflows/ci.yml)
+
 DocuMind is an evidence-focused document processing and retrieval-augmented generation (RAG) platform. It is designed to demonstrate full-stack TypeScript engineering, PostgreSQL search, vector retrieval, source provenance, and measurable answer quality.
 
 ## Current capabilities
