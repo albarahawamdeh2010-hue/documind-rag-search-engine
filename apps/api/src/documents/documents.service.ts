@@ -73,6 +73,7 @@ export class DocumentsService {
       await unlink(file.path).catch(() => undefined);
       throw error;
     }
+    const embeddingModel = embeddings ? this.embeddingService.getModelName() : null;
     const documentId = randomUUID();
     let client: PoolClient | undefined;
 
@@ -105,8 +106,8 @@ export class DocumentsService {
       for (const chunk of chunks) {
         await client.query(
           `INSERT INTO document_chunks
-            (id, document_id, chunk_index, page_number, start_offset, end_offset, token_count, content, embedding)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::vector)`,
+            (id, document_id, chunk_index, page_number, start_offset, end_offset, token_count, content, embedding, embedding_model)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::vector, $10)`,
           [
             randomUUID(),
             documentId,
@@ -119,6 +120,7 @@ export class DocumentsService {
             embeddings?.[chunk.chunkIndex]
               ? `[${embeddings[chunk.chunkIndex]!.join(",")}]`
               : null,
+            embeddingModel,
           ],
         );
       }
@@ -128,6 +130,69 @@ export class DocumentsService {
     } catch (error) {
       if (client) await client.query("ROLLBACK").catch(() => undefined);
       await unlink(file.path).catch(() => undefined);
+      throw error;
+    } finally {
+      client?.release();
+    }
+  }
+
+  async reindexDocument(documentId: string) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(documentId)) {
+      throw new BadRequestException("Document ID must be a valid UUID.");
+    }
+    if (!this.pool) {
+      throw new ServiceUnavailableException("Database is not configured.");
+    }
+    if (!this.embeddingService.isConfigured()) {
+      throw new ServiceUnavailableException("Configure local Ollama before generating embeddings.");
+    }
+
+    const model = this.embeddingService.getModelName();
+    const existing = await this.pool.query<{ id: string; content: string }>(
+      `SELECT id, content FROM document_chunks
+       WHERE document_id = $1
+         AND (embedding IS NULL OR embedding_model IS DISTINCT FROM $2)
+       ORDER BY chunk_index ASC`,
+      [documentId, model],
+    );
+
+    if (existing.rows.length === 0) {
+      const document = await this.pool.query(
+        "SELECT 1 FROM documents WHERE id = $1",
+        [documentId],
+      );
+      if (document.rowCount === 0) throw new NotFoundException("Document was not found.");
+      return { documentId, model, indexedChunks: 0 };
+    }
+
+    const vectors: number[][] = [];
+    for (let offset = 0; offset < existing.rows.length; offset += 32) {
+      const batch = existing.rows.slice(offset, offset + 32);
+      const embedded = await this.embeddingService.embedTexts(batch.map((chunk) => chunk.content));
+      if (!embedded) {
+        throw new ServiceUnavailableException("Local embedding provider is no longer configured.");
+      }
+      vectors.push(...embedded);
+    }
+
+    let client: PoolClient | undefined;
+    try {
+      client = await this.pool.connect();
+      await client.query("BEGIN");
+      for (const [index, chunk] of existing.rows.entries()) {
+        const vector = vectors[index];
+        if (!vector) throw new Error("Embedding provider returned an incomplete vector batch.");
+        await client.query(
+          `UPDATE document_chunks
+           SET embedding = $1::vector, embedding_model = $2
+           WHERE id = $3 AND document_id = $4`,
+          [`[${vector.join(",")}]`, model, chunk.id, documentId],
+        );
+      }
+      await client.query("COMMIT");
+      return { documentId, model, indexedChunks: existing.rows.length };
+    } catch (error) {
+      if (client) await client.query("ROLLBACK").catch(() => undefined);
       throw error;
     } finally {
       client?.release();
