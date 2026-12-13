@@ -49,7 +49,7 @@ Each benchmark case includes a query and one or more relevant chunk IDs. The API
 
 Keyword search works without an AI provider. Optional embeddings and answer generation use a locally running Ollama instance at a configurable base URL. The defaults are `nomic-embed-text` for embeddings and `qwen2.5:3b` for chat. The Ollama settings are commented out in `.env.example`, so no model service is contacted by default.
 
-When enabled, document chunks and search questions are sent only to the configured local Ollama endpoint. No hosted AI API key or paid service is required by the local setup. Development should use public or synthetic sample documents rather than sensitive files.
+When enabled, document chunks and search questions are sent only to the configured local Ollama endpoint. The embedding model name is stored with each vector, and semantic retrieval filters to the active model so incompatible embedding spaces are not mixed. A reindex endpoint regenerates stale or missing vectors when the configured model changes. No hosted AI API key or paid service is required by the local setup. Development should use public or synthetic sample documents rather than sensitive files.
 
 ## Database schema
 
