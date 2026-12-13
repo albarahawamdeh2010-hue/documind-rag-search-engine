@@ -1,6 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 
+const MAX_EXTRACTED_CHARACTERS = 5 * 1024 * 1024;
+const MAX_PDF_PAGES = 500;
+
 export type ExtractedPage = {
   pageNumber: number;
   text: string;
@@ -29,6 +32,9 @@ export async function extractDocument(
       throw new Error("The text document must use valid UTF-8 encoding.");
     }
     if (!text.trim()) throw new Error("The uploaded document contains no text.");
+    if (text.length > MAX_EXTRACTED_CHARACTERS) {
+      throw new Error("The extracted document text exceeds the 5 MB processing limit.");
+    }
     return {
       text: text.replace(/\r\n?/g, "\n"),
       pageCount: null,
@@ -50,7 +56,11 @@ export async function extractDocument(
   });
   const pdf = await loadingTask.promise;
   try {
+    if (pdf.numPages > MAX_PDF_PAGES) {
+      throw new Error(`PDFs cannot exceed ${MAX_PDF_PAGES} pages.`);
+    }
     const pages: ExtractedPage[] = [];
+    let extractedCharacters = 0;
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
       const page = await pdf.getPage(pageNumber);
       const content = await page.getTextContent();
@@ -60,6 +70,10 @@ export async function extractDocument(
         .join(" ")
         .replace(/\s+/g, " ")
         .trim();
+      extractedCharacters += pageText.length;
+      if (extractedCharacters > MAX_EXTRACTED_CHARACTERS) {
+        throw new Error("The extracted document text exceeds the 5 MB processing limit.");
+      }
       pages.push({ pageNumber, text: pageText });
       page.cleanup();
     }
