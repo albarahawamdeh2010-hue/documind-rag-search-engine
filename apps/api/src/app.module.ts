@@ -3,8 +3,9 @@ import { DatabaseModule } from "./database/database.module.js";
 import { HealthModule } from "./health/health.module.js";
 import { DocumentsModule } from "./documents/documents.module.js";
 import { SearchModule } from "./search/search.module.js";
+import { AnswersModule } from "./answers/answers.module.js";
 
 @Module({
-  imports: [DatabaseModule, HealthModule, DocumentsModule, SearchModule],
+  imports: [DatabaseModule, HealthModule, DocumentsModule, SearchModule, AnswersModule],
 })
 export class AppModule {}
