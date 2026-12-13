@@ -60,3 +60,17 @@ test("rejects invalid PDF signatures", async () => {
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("rejects extracted text above the processing limit", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "documind-"));
+  const filePath = join(directory, "large.txt");
+  try {
+    await writeFile(filePath, Buffer.alloc(5 * 1024 * 1024 + 1, 0x61));
+    await assert.rejects(
+      extractDocument(filePath, "text/plain"),
+      /5 MB processing limit/,
+    );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
