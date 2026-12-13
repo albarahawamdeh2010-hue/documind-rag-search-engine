@@ -1,0 +1,68 @@
+import { readFile } from "node:fs/promises";
+import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+
+export type ExtractionResult = {
+  text: string;
+  pageCount: number | null;
+};
+
+export async function extractDocument(
+  filePath: string,
+  mimeType: string,
+): Promise<ExtractionResult> {
+  const file = await readFile(filePath);
+
+  if (mimeType === "text/plain") {
+    if (file.includes(0)) {
+      throw new Error("Text documents cannot contain null bytes.");
+    }
+    let text: string;
+    try {
+      text = new TextDecoder("utf-8", { fatal: true }).decode(file);
+    } catch {
+      throw new Error("The text document must use valid UTF-8 encoding.");
+    }
+    if (!text.trim()) throw new Error("The uploaded document contains no text.");
+    return { text: text.replace(/\r\n?/g, "\n"), pageCount: null };
+  }
+
+  if (mimeType !== "application/pdf") {
+    throw new Error("Only PDF and plain-text documents are supported.");
+  }
+  if (file.length < 5 || file.subarray(0, 5).toString("ascii") !== "%PDF-") {
+    throw new Error("The uploaded file is not a valid PDF document.");
+  }
+
+  const loadingTask = getDocument({
+    data: new Uint8Array(file),
+    useSystemFonts: true,
+    isEvalSupported: false,
+  });
+  const pdf = await loadingTask.promise;
+  try {
+    const pages: string[] = [];
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+      const page = await pdf.getPage(pageNumber);
+      const content = await page.getTextContent();
+      const pageText = content.items
+        .filter((item): item is typeof item & { str: string } => "str" in item)
+        .map((item) => item.str)
+        .join(" ")
+        .replace(/\s+/g, " ")
+        .trim();
+      pages.push(pageText);
+      page.cleanup();
+    }
+
+    const text = pages.map((page, index) =>
+      `[Page ${index + 1}]\n${page}`,
+    ).join("\n\n").trim();
+
+    if (!text.replace(/\[Page \d+\]/g, "").trim()) {
+      throw new Error("No extractable text was found in this PDF.");
+    }
+    return { text, pageCount: pdf.numPages };
+  } finally {
+    await pdf.destroy();
+  }
+}
