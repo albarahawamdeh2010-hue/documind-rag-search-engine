@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Controller,
+  Delete,
   Get,
   Param,
   Post,
@@ -82,6 +83,11 @@ export class DocumentsController {
   @Post(":id/reindex")
   async reindex(@Param("id") id: string) {
     return this.documentsService.reindexDocument(id);
+  }
+
+  @Delete(":id")
+  async remove(@Param("id") id: string) {
+    return this.documentsService.deleteDocument(id);
   }
 
   @Get()
