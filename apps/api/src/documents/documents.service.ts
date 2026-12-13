@@ -13,6 +13,7 @@ import { DATABASE_POOL } from "../database/database.tokens.js";
 import { chunkDocument } from "./document-chunker.js";
 import { extractDocument } from "./document-extractor.js";
 import type { DocumentSummary, StoredDocumentRow } from "./document.types.js";
+import { OllamaEmbeddingService } from "../ai/ollama-embedding.service.js";
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
@@ -27,7 +28,10 @@ function getUploadDirectory(): string {
 
 @Injectable()
 export class DocumentsService {
-  constructor(@Inject(DATABASE_POOL) private readonly pool: Pool | null) {}
+  constructor(
+    @Inject(DATABASE_POOL) private readonly pool: Pool | null,
+    private readonly embeddingService: OllamaEmbeddingService,
+  ) {}
 
   async saveUpload(file: Express.Multer.File): Promise<DocumentSummary> {
     if (!this.pool) {
@@ -53,6 +57,21 @@ export class DocumentsService {
     }
 
     const chunks = chunkDocument(extracted.text, extracted.pages);
+    let embeddings: number[][] | null = null;
+    try {
+      if (this.embeddingService.isConfigured()) {
+        embeddings = [];
+        for (let offset = 0; offset < chunks.length; offset += 32) {
+          const batch = chunks.slice(offset, offset + 32);
+          const vectors = await this.embeddingService.embedTexts(batch.map((chunk) => chunk.content));
+          if (!vectors) throw new Error("Embedding provider configuration changed during indexing.");
+          embeddings.push(...vectors);
+        }
+      }
+    } catch (error) {
+      await unlink(file.path).catch(() => undefined);
+      throw error;
+    }
     const documentId = randomUUID();
     let client: PoolClient | undefined;
 
@@ -85,8 +104,8 @@ export class DocumentsService {
       for (const chunk of chunks) {
         await client.query(
           `INSERT INTO document_chunks
-            (id, document_id, chunk_index, page_number, start_offset, end_offset, token_count, content)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+            (id, document_id, chunk_index, page_number, start_offset, end_offset, token_count, content, embedding)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::vector)`,
           [
             randomUUID(),
             documentId,
@@ -96,6 +115,9 @@ export class DocumentsService {
             chunk.endOffset,
             chunk.tokenCount,
             chunk.content,
+            embeddings?.[chunk.chunkIndex]
+              ? `[${embeddings[chunk.chunkIndex]!.join(",")}]`
+              : null,
           ],
         );
       }
