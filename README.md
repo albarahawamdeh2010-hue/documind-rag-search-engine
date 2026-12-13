@@ -93,6 +93,7 @@ The embedding model is expected to return 768 dimensions to match the pgvector c
 - `GET /api/documents`: most recent 100 document summaries, including chunk counts.
 - `GET /api/documents/:id/chunks`: source chunks with page numbers and character offsets, useful for evidence inspection and creating labelled evaluation sets.
 - `POST /api/documents/:id/reindex`: regenerate missing or stale vectors with the currently configured local embedding model.
+- `DELETE /api/documents/:id`: delete a document and cascade-delete its chunks, then remove its generated local upload file.
 - `POST /api/search`: ranked evidence retrieval. Body: `{"query":"your search terms","limit":8}`.
 - `POST /api/answers`: evidence-grounded answer generation. Body: `{"question":"your question","limit":8}`. Requires local Ollama configuration.
 - `POST /api/evaluations/retrieval`: evaluate labelled queries. Body: `{"k":5,"cases":[{"query":"deployment approval","relevantChunkIds":["chunk-uuid"]}]}`. Returns per-query and macro-averaged precision@k, recall@k, MRR, and nDCG@k.
