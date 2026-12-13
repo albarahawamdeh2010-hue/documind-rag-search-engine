@@ -133,6 +133,51 @@ export class DocumentsService {
     }
   }
 
+  async listChunks(documentId: string) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(documentId)) {
+      throw new BadRequestException("Document ID must be a valid UUID.");
+    }
+    if (!this.pool) {
+      throw new ServiceUnavailableException("Database is not configured.");
+    }
+
+    const result = await this.pool.query<{
+      id: string;
+      chunk_index: number;
+      page_number: number | null;
+      start_offset: number;
+      end_offset: number;
+      token_count: number;
+      content: string;
+    }>(
+      `SELECT c.id, c.chunk_index, c.page_number, c.start_offset,
+              c.end_offset, c.token_count, c.content
+       FROM document_chunks c
+       INNER JOIN documents d ON d.id = c.document_id
+       WHERE d.id = $1
+       ORDER BY c.chunk_index ASC`,
+      [documentId],
+    );
+    if (result.rows.length === 0) {
+      const document = await this.pool.query(
+        "SELECT 1 FROM documents WHERE id = $1",
+        [documentId],
+      );
+      if (document.rowCount === 0) {
+        throw new BadRequestException("Document was not found or has no indexed chunks.");
+      }
+    }
+    return result.rows.map((row) => ({
+      id: row.id,
+      chunkIndex: row.chunk_index,
+      pageNumber: row.page_number,
+      startOffset: row.start_offset,
+      endOffset: row.end_offset,
+      tokenCount: row.token_count,
+      content: row.content,
+    }));
+  }
+
   async listDocuments(): Promise<DocumentSummary[]> {
     if (!this.pool) {
       throw new ServiceUnavailableException("Database is not configured.");
