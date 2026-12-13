@@ -1,5 +1,5 @@
 import { BadRequestException, Body, Controller, Post } from "@nestjs/common";
-import { EvaluationService, type RetrievalEvaluationCase } from "./evaluation.service.js";
+import { EvaluationService, type AnswerEvaluationCase, type RetrievalEvaluationCase } from "./evaluation.service.js";
 
 type EvaluationBody = {
   cases?: unknown;
@@ -23,5 +23,12 @@ export class EvaluationController {
       body.cases as RetrievalEvaluationCase[],
       k,
     );
+  }
+  @Post("answers")
+  evaluateAnswers(@Body() body: { cases?: unknown }) {
+    if (!body || !Array.isArray(body.cases)) {
+      throw new BadRequestException("An array of labelled answer evaluation cases is required.");
+    }
+    return this.evaluationService.evaluateAnswers(body.cases as AnswerEvaluationCase[]);
   }
 }
