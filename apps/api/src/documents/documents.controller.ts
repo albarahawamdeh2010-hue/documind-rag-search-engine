@@ -28,7 +28,7 @@ function uploadDirectory(): string {
 function validateFile(
   _request: Express.Request,
   file: Express.Multer.File,
-  callback: (error: Error | null, acceptFile?: boolean) => void,
+  callback: (error: Error | null, acceptFile: boolean) => void,
 ): void {
   const extension = extname(file.originalname).toLowerCase();
   const validPdf = extension === ".pdf" && file.mimetype === "application/pdf";
