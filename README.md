@@ -13,6 +13,7 @@ DocuMind is an evidence-focused document processing and retrieval-augmented gene
 - Hybrid retrieval combining lexical and vector rankings using reciprocal-rank fusion.
 - Optional local Ollama answer generation with structured, validated source citations.
 - Abstention when no passages are retrieved or a generated answer has no valid citations.
+- Labelled retrieval benchmark endpoint with precision@k, recall@k, MRR, and nDCG@k.
 - React interface for uploading documents, viewing the library, and searching evidence.
 - GitHub Actions build, test, dependency-audit, and PostgreSQL integration checks.
 
@@ -92,6 +93,7 @@ The embedding model is expected to return 768 dimensions to match the pgvector c
 - `GET /api/documents`: most recent 100 document summaries, including chunk counts.
 - `POST /api/search`: ranked evidence retrieval. Body: `{"query":"your search terms","limit":8}`.
 - `POST /api/answers`: evidence-grounded answer generation. Body: `{"question":"your question","limit":8}`. Requires local Ollama configuration.
+- `POST /api/evaluations/retrieval`: evaluate labelled queries. Body: `{"k":5,"cases":[{"query":"deployment approval","relevantChunkIds":["chunk-uuid"]}]}`. Returns per-query and macro-averaged precision@k, recall@k, MRR, and nDCG@k.
 
 PDF page numbers and chunk offsets are retained with retrieved passages so citations can identify the evidence source. Search snippets are rendered as plain text. Scanned PDFs without extractable text are rejected; OCR is not included yet.
 
