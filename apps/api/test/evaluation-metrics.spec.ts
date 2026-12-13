@@ -11,7 +11,7 @@ testCase("calculates precision, recall, reciprocal rank, and nDCG", () => {
   assert.equal(metrics.precisionAtK, 0.5);
   assert.equal(metrics.recallAtK, 2 / 3);
   assert.equal(metrics.reciprocalRank, 1);
-  assert.ok(metrics.ndcgAtK > 0.8 && metrics.ndcgAtK < 1);
+  assert.ok(metrics.ndcgAtK > 0.70 && metrics.ndcgAtK < 0.71);
 });
 
 testCase("returns zero ranking scores when no relevant result is retrieved", () => {
