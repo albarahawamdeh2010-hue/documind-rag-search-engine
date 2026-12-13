@@ -6,7 +6,7 @@
     "start:dev": "tsx watch src/main.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/main.js",
-    "test": "tsx --test test/*.spec.ts"
+    "test": "tsx --test --test-concurrency=1 test/*.spec.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.9",
