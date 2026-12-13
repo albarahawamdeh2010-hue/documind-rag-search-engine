@@ -51,3 +51,22 @@ The endpoint accepts 1–100 cases and k values from 1–20. It returns per-quer
 Use the same gold set and k when comparing retrieval configurations. Keep a holdout set for final comparisons to reduce tuning against the benchmark. Report query count, dataset version, retrieval mode, embedding model, and k alongside metric values.
 
 These are retrieval metrics only. They do not establish that a generated answer is factually correct, fully supported, or appropriately cited. Citation IDs are validated against retrieved passages, but answer faithfulness still requires separate human review or a separately validated answer-evaluation protocol.
+
+## Answer and citation evaluation
+
+The `POST /api/evaluations/answers` endpoint compares labelled answer text and source citations:
+
+```json
+{
+  "cases": [
+    {
+      "answer": "The policy starts in January.",
+      "referenceAnswer": "The policy begins in January.",
+      "citedChunkIds": ["retrieved-chunk-uuid"],
+      "relevantChunkIds": ["gold-chunk-uuid"]
+    }
+  ]
+}
+```
+
+It reports token-overlap precision, recall, and F1, plus citation precision, recall, and F1. These are transparent, deterministic proxies that are useful for regression checks. Token overlap is sensitive to wording, and matching a relevant chunk ID does not prove that the answer's claims are supported by that passage. They must not be described as a complete semantic-faithfulness score.
