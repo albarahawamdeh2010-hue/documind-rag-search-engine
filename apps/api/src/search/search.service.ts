@@ -116,6 +116,7 @@ export class SearchService {
            ) AS position
          FROM document_chunks c
          WHERE c.search_vector @@ websearch_to_tsquery('english', $1)
+         ORDER BY position
          LIMIT $2
        ),
        semantic AS (
@@ -145,6 +146,7 @@ export class SearchService {
          c.start_offset,
          c.end_offset,
          c.token_count,
+         c.content,
          ts_headline(
            'english',
            c.content,
