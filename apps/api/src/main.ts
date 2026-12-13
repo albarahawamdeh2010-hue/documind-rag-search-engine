@@ -1,7 +1,14 @@
 import "reflect-metadata";
-import "dotenv/config";
+import dotenv from "dotenv";
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module";
+
+const rootEnv = resolve(process.cwd(), "../../.env");
+dotenv.config({
+  path: existsSync(rootEnv) ? rootEnv : resolve(process.cwd(), ".env"),
+});
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
