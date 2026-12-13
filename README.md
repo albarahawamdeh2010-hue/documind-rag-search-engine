@@ -4,9 +4,9 @@ DocuMind is an intelligent document processing and retrieval-augmented generatio
 
 ## Project status
 
-**Milestone 1 — foundation:** repository structure, TypeScript workspaces, API health endpoint, React interface shell, and local PostgreSQL/pgvector service.
+**Milestone 1 — document ingestion:** repository foundation, API health endpoint, PDF/TXT upload, text extraction, page-level PDF provenance, PostgreSQL metadata storage, and a document-library interface. Automated tests and CI configuration are included; execution results are reported separately.
 
-Document ingestion, chunking, embeddings, semantic retrieval, grounded answer generation, citations, and evaluation are planned milestones. They are not represented as complete until implemented and tested.
+Chunking, embeddings, semantic retrieval, grounded answer generation, citations, and evaluation remain planned milestones. They are not represented as complete until implemented and tested.
 
 ## Technology
 
@@ -58,6 +58,24 @@ docs/        Architecture and development notes
 5. Open the web app at http://localhost:5173 and check the API at http://localhost:3001/api/health.
 
 The API health response reports database connectivity separately from application availability.
+
+## Document ingestion API
+
+- `POST /api/documents/upload`: multipart form upload with field name `file`; accepts PDF and UTF-8 TXT files up to 10 MB.
+- `GET /api/documents`: returns the most recent 100 document summaries.
+
+PDF extraction preserves page numbers as structured page metadata. TXT files are stored as extracted text without artificial page numbers. The original uploaded files are stored in the local `uploads/` directory by default; that directory is excluded from Git. The API does not expose the original file path or extracted document text through the listing endpoint.
+
+Scanned PDFs that contain no extractable text are rejected in this milestone; OCR is not included yet.
+
+## Automated checks
+
+```bash
+npm run build
+npm test
+```
+
+GitHub Actions is configured to run both commands on pushes and pull requests to `main`.
 
 ## Planned milestones
 
