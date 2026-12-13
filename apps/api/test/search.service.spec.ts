@@ -62,6 +62,7 @@ testCase("hybrid retrieval combines vector and lexical rankings", async () => {
   };
   const fakeEmbeddings = {
     isConfigured: () => true,
+    getModelName: () => "nomic-embed-text",
     embedTexts: async () => [Array.from({ length: 768 }, () => 0.2)],
   };
   const service = new SearchService(fakePool as never, fakeEmbeddings as never);
@@ -74,4 +75,5 @@ testCase("hybrid retrieval combines vector and lexical rankings", async () => {
   assert.equal(capturedValues[0], "semantic search query");
   assert.equal(capturedValues[1], 6);
   assert.equal(String(capturedValues[2]).startsWith("["), true);
+  assert.equal(capturedValues[3], "nomic-embed-text");
 });
