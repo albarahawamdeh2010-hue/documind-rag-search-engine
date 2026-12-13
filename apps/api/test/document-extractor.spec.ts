@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { extractDocument } from "../src/documents/document-extractor";
+import { extractDocument } from "../src/documents/document-extractor.js";
 
 test("extracts UTF-8 text files and normalizes line endings", async () => {
   const directory = await mkdtemp(join(tmpdir(), "documind-"));
