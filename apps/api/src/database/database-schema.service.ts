@@ -1,6 +1,6 @@
 import { Inject, Injectable, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import type { Pool } from "pg";
-import { DATABASE_POOL } from "./database.module";
+import { DATABASE_POOL } from "./database.tokens.js";
 
 @Injectable()
 export class DatabaseSchemaService implements OnModuleInit, OnModuleDestroy {
