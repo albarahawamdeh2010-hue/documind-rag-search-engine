@@ -15,8 +15,8 @@ PostgreSQL is provided locally through Docker Compose using the pgvector image. 
 2. Extract text and preserve page-level provenance.
 3. Split extracted text into chunks with stable identifiers.
 4. Store document metadata and chunk text in PostgreSQL.
-5. Generate embeddings through an explicitly configured provider.
-6. Store vectors and retrieve relevant chunks using pgvector.
+5. Generate 768-dimensional embeddings through an explicitly configured local Ollama provider.
+6. Store vectors in pgvector and combine cosine-nearest-neighbor retrieval with PostgreSQL full-text ranking using reciprocal-rank fusion.
 7. Build answers from retrieved evidence and return source references.
 8. Evaluate retrieval, answer support, and citation correctness independently.
 
@@ -28,8 +28,8 @@ Retrieval evaluation will use labelled queries and relevant passage identifiers.
 
 ## Provider and privacy boundary
 
-No external model or embedding provider is configured in the initial foundation. Provider adapters will be explicit configuration choices. Before a provider is enabled, documentation must explain which text is transmitted and to whom. Development should use public or synthetic sample documents rather than sensitive files.
+Keyword search works without an AI provider. Optional embeddings use a locally running Ollama instance at a configurable base URL; the default embedding model is `nomic-embed-text` and the database expects 768 dimensions. The Ollama setting is commented out in `.env.example`, so no model service is contacted by default. When enabled, document chunks and search queries are sent only to the configured local Ollama endpoint. No hosted AI API key or paid service is required. Development should use public or synthetic sample documents rather than sensitive files.
 
 ## Initial database
 
-The initial bootstrap enables pgvector and creates a small migration bookkeeping table. Application tables and indexes will be added with versioned migrations in the document-ingestion milestone.
+The initial bootstrap enables pgvector and creates a small migration bookkeeping table. The API initializes idempotent document and chunk tables, a PostgreSQL GIN full-text index, and a pgvector HNSW cosine index. Document and chunk records are committed in one database transaction.
