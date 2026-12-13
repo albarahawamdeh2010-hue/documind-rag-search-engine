@@ -8,3 +8,6 @@ coverage/
 .vscode/
 .idea/
 *.log
+
+# Uploaded source documents (local development)
+uploads/
