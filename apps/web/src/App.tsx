@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { formatBytes } from "./format-bytes";
 
 type Health = {
   status: "ok" | "degraded";
@@ -17,13 +18,8 @@ type DocumentSummary = {
 
 const apiBase = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:3001/api";
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
 export default function App() {
+  const formRef = useRef<HTMLFormElement>(null);
   const [health, setHealth] = useState<Health | null>(null);
   const [message, setMessage] = useState("Checking API connection…");
   const [documents, setDocuments] = useState<DocumentSummary[]>([]);
@@ -81,7 +77,7 @@ export default function App() {
         throw new Error(errorMessage ?? "Upload failed. Please try again.");
       }
       setSelectedFile(null);
-      event.currentTarget.reset();
+      formRef.current?.reset();
       setUploadMessage("Document uploaded and text extracted successfully.");
       await loadDocuments();
     } catch (error) {
@@ -125,7 +121,7 @@ export default function App() {
             Supported formats: PDF and UTF-8 TXT. Maximum file size: 10 MB.
           </p>
         </div>
-        <form className="upload-panel" onSubmit={handleUpload}>
+        <form ref={formRef} className="upload-panel" onSubmit={handleUpload}>
           <label className="file-picker">
             <span className="file-picker-title">
               {selectedFile ? selectedFile.name : "Choose a PDF or TXT file"}
