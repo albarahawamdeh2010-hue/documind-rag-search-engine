@@ -1,9 +1,10 @@
 import { Module } from "@nestjs/common";
 import { SearchController } from "./search.controller.js";
 import { SearchService } from "./search.service.js";
+import { OllamaEmbeddingService } from "../ai/ollama-embedding.service.js";
 
 @Module({
   controllers: [SearchController],
-  providers: [SearchService],
+  providers: [SearchService, OllamaEmbeddingService],
 })
 export class SearchModule {}
