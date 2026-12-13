@@ -31,6 +31,10 @@ type DocumentSummary = {
 
 const apiBase = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:3001/api";
 
+function cleanSnippet(value: string): string {
+  return value.replaceAll("<b>", "").replaceAll("</b>", "");
+}
+
 export default function App() {
   const formRef = useRef<HTMLFormElement>(null);
   const [health, setHealth] = useState<Health | null>(null);
@@ -225,7 +229,7 @@ export default function App() {
                   <strong>{result.documentName}</strong>
                   <span>{result.pageNumber === null ? "Text document" : `Page ${result.pageNumber}`}</span>
                 </div>
-                <p>{result.snippet.replace(/<\/?b>/g, "")}</p>
+                <p>{cleanSnippet(result.snippet)}</p>
                 <span className="search-result-meta">{result.tokenCount} words · source offsets {result.startOffset}–{result.endOffset}</span>
               </article>
             ))}
