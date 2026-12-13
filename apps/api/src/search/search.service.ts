@@ -6,6 +6,7 @@ import {
 } from "@nestjs/common";
 import type { Pool } from "pg";
 import { DATABASE_POOL } from "../database/database.tokens.js";
+import { OllamaEmbeddingService } from "../ai/ollama-embedding.service.js";
 
 export type SearchResult = {
   chunkId: string;
@@ -33,7 +34,14 @@ type SearchRow = {
 
 @Injectable()
 export class SearchService {
-  constructor(@Inject(DATABASE_POOL) private readonly pool: Pool | null) {}
+  constructor(
+    @Inject(DATABASE_POOL) private readonly pool: Pool | null,
+    private readonly embeddingService: OllamaEmbeddingService = new OllamaEmbeddingService(),
+  ) {}
+
+  isHybridSearchConfigured(): boolean {
+    return this.embeddingService.isConfigured();
+  }
 
   async search(rawQuery: string, rawLimit = 8): Promise<SearchResult[]> {
     const query = rawQuery.trim();
@@ -47,7 +55,27 @@ export class SearchService {
       throw new ServiceUnavailableException("Search is unavailable because the database is not configured.");
     }
 
-    const result = await this.pool.query<SearchRow>(
+    const vectors = await this.embeddingService.embedTexts([query]);
+    const queryVector = vectors?.[0];
+    const result = queryVector
+      ? await this.hybridSearch(query, rawLimit, queryVector)
+      : await this.keywordSearch(query, rawLimit);
+
+    return result.rows.map((row) => ({
+      chunkId: row.chunk_id,
+      documentId: row.document_id,
+      documentName: row.document_name,
+      pageNumber: row.page_number,
+      startOffset: row.start_offset,
+      endOffset: row.end_offset,
+      tokenCount: row.token_count,
+      snippet: row.snippet,
+      score: Number(row.score),
+    }));
+  }
+
+  private keywordSearch(query: string, limit: number) {
+    return this.pool!.query<SearchRow>(
       `SELECT
          c.id AS chunk_id,
          d.id AS document_id,
@@ -68,19 +96,64 @@ export class SearchService {
        WHERE c.search_vector @@ websearch_to_tsquery('english', $1)
        ORDER BY score DESC, c.created_at DESC
        LIMIT $2`,
-      [query, rawLimit],
+      [query, limit],
     );
+  }
 
-    return result.rows.map((row) => ({
-      chunkId: row.chunk_id,
-      documentId: row.document_id,
-      documentName: row.document_name,
-      pageNumber: row.page_number,
-      startOffset: row.start_offset,
-      endOffset: row.end_offset,
-      tokenCount: row.token_count,
-      snippet: row.snippet,
-      score: Number(row.score),
-    }));
+  private hybridSearch(query: string, limit: number, embedding: number[]) {
+    const vector = `[${embedding.join(",")}]`;
+    return this.pool!.query<SearchRow>(
+      `WITH lexical AS (
+         SELECT
+           c.id AS chunk_id,
+           ROW_NUMBER() OVER (
+             ORDER BY ts_rank_cd(c.search_vector, websearch_to_tsquery('english', $1)) DESC,
+                      c.created_at DESC
+           ) AS position
+         FROM document_chunks c
+         WHERE c.search_vector @@ websearch_to_tsquery('english', $1)
+         LIMIT $2
+       ),
+       semantic AS (
+         SELECT
+           c.id AS chunk_id,
+           ROW_NUMBER() OVER (ORDER BY c.embedding <=> $3::vector ASC) AS position
+         FROM document_chunks c
+         WHERE c.embedding IS NOT NULL
+         ORDER BY c.embedding <=> $3::vector ASC
+         LIMIT $2
+       ),
+       candidates AS (
+         SELECT chunk_id, 1.0 / (60 + position) AS partial_score FROM lexical
+         UNION ALL
+         SELECT chunk_id, 1.0 / (60 + position) AS partial_score FROM semantic
+       ),
+       fused AS (
+         SELECT chunk_id, SUM(partial_score) AS score
+         FROM candidates
+         GROUP BY chunk_id
+       )
+       SELECT
+         c.id AS chunk_id,
+         d.id AS document_id,
+         d.original_name AS document_name,
+         c.page_number,
+         c.start_offset,
+         c.end_offset,
+         c.token_count,
+         ts_headline(
+           'english',
+           c.content,
+           websearch_to_tsquery('english', $1),
+           'MaxWords=48, MinWords=16, ShortWord=2'
+         ) AS snippet,
+         fused.score
+       FROM fused
+       INNER JOIN document_chunks c ON c.id = fused.chunk_id
+       INNER JOIN documents d ON d.id = c.document_id
+       ORDER BY fused.score DESC, c.created_at DESC
+       LIMIT $2`,
+      [query, limit, vector],
+    );
   }
 }
