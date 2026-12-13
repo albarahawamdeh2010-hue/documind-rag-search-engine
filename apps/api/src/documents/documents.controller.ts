@@ -79,6 +79,11 @@ export class DocumentsController {
     return this.documentsService.listChunks(id);
   }
 
+  @Post(":id/reindex")
+  async reindex(@Param("id") id: string) {
+    return this.documentsService.reindexDocument(id);
+  }
+
   @Get()
   async list(): Promise<DocumentSummary[]> {
     return this.documentsService.listDocuments();
