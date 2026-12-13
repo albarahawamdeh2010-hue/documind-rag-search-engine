@@ -116,6 +116,8 @@ npm audit --audit-level=high
 
 GitHub Actions runs dependency auditing, API/frontend builds, unit tests, and PostgreSQL/pgvector integration checks on pushes and pull requests to `main`. Passing a build or unit test suite does not by itself prove that a local Ollama model will produce correct answers; retrieval and answer quality are evaluated separately.
 
+See [the retrieval evaluation guide](docs/evaluation.md) for how to create a labelled gold set, run benchmarks, and interpret retrieval metrics.
+
 ## Engineering principles
 
 - Preserve document, page, chunk, and source-offset provenance.
