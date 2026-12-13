@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Post } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Inject, Post } from "@nestjs/common";
 import { EvaluationService, type AnswerEvaluationCase, type RetrievalEvaluationCase } from "./evaluation.service.js";
 
 type EvaluationBody = {
@@ -8,7 +8,7 @@ type EvaluationBody = {
 
 @Controller("evaluations")
 export class EvaluationController {
-  constructor(private readonly evaluationService: EvaluationService) {}
+  constructor(@Inject(EvaluationService) private readonly evaluationService: EvaluationService) {}
 
   @Post("retrieval")
   async evaluate(@Body() body: EvaluationBody) {
