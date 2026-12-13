@@ -378,18 +378,38 @@ export default function App() {
                 <time dateTime={document.createdAt}>
                   {new Date(document.createdAt).toLocaleDateString()}
                 </time>
-                <button
-                  className="delete-button"
-                  type="button"
-                  disabled={deletingId === document.id}
-                  onClick={() => void handleDelete(document.id)}
-                >
-                  {deletingId === document.id
-                    ? "Deleting…"
-                    : confirmDeleteId === document.id
-                      ? "Confirm delete"
-                      : "Delete"}
-                </button>
+                {confirmDeleteId === document.id ? (
+                  <div className="delete-actions">
+                    <button
+                      className="delete-button"
+                      type="button"
+                      disabled={deletingId === document.id}
+                      onClick={() => void handleDelete(document.id)}
+                    >
+                      {deletingId === document.id ? "Deleting…" : "Confirm delete"}
+                    </button>
+                    <button
+                      className="cancel-button"
+                      type="button"
+                      disabled={deletingId === document.id}
+                      onClick={() => {
+                        setConfirmDeleteId(null);
+                        setDocumentActionMessage("");
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    className="delete-button"
+                    type="button"
+                    disabled={deletingId === document.id}
+                    onClick={() => void handleDelete(document.id)}
+                  >
+                    Delete
+                  </button>
+                )}
               </article>
             ))}
           </div>
