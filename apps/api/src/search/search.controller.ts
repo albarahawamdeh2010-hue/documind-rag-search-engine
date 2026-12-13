@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Post } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Inject, Post } from "@nestjs/common";
 import { SearchService } from "./search.service.js";
 
 type SearchBody = {
@@ -8,7 +8,7 @@ type SearchBody = {
 
 @Controller("search")
 export class SearchController {
-  constructor(private readonly searchService: SearchService) {}
+  constructor(@Inject(SearchService) private readonly searchService: SearchService) {}
 
   @Post()
   async search(@Body() body: SearchBody) {
